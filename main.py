@@ -46,24 +46,16 @@ class OrderSelect(Select):
     async def callback(self, interaction: discord.Interaction):
         guild = interaction.guild
         category = guild.get_channel(CATEGORY_ID) if CATEGORY_ID != 0 else None
-
         for ch in guild.channels:
             if ch.name == f"ticket-{interaction.user.name.lower()}":
                 await interaction.response.send_message(f"Lu udah punya ticket di {ch.mention} ✨", ephemeral=True)
                 return
-
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(read_messages=False),
             interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
             guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
         }
-
-        channel = await guild.create_text_channel(
-            name=f"ticket-{interaction.user.name}",
-            category=category,
-            overwrites=overwrites
-        )
-
+        channel = await guild.create_text_channel(name=f"ticket-{interaction.user.name}", category=category, overwrites=overwrites)
         embed = discord.Embed(
             title="✦ SELAMAT DATANG DI ZYVANT STORE",
             description=f"Hai {interaction.user.mention} 🤍\n\n**Layanan:** `{self.values[0]}`\n\nSilahkan isi format order:\n```\nUsername Roblox :\nNominal :\nMetode Pembayaran :\n```\nAdmin akan segera melayani Anda.",
@@ -79,30 +71,36 @@ class PanelView(View):
         super().__init__(timeout=None)
         self.add_item(OrderSelect())
 
+async def send_panel(channel):
+    embed = discord.Embed(
+        title="✦ ─── ZYVANT STORE ─── ✦",
+        description="**Premium Ticket System**\n\nSelamat datang di layanan eksklusif kami.\nSilahkan pilih layanan di bawah untuk memulai.\n\n> 💎 **Robux Gamepass & Gift**\n> 🎮 **Jasa Joki Premium**\n> 🛠️ **Customer Support**",
+        color=GOLD
+    )
+    embed.set_footer(text="✦ by ZYVANT STORE ✦")
+    await channel.send(content="✦ **by ZYVANT STORE** ✦", embed=embed, view=PanelView())
+
 @bot.event
 async def on_ready():
     print(f"{bot.user} Online!")
     bot.add_view(PanelView())
     bot.add_view(TicketControl())
-
+    try:
+        synced = await bot.tree.sync()
+        print(f"Synced {len(synced)} slash command")
+    except Exception as e:
+        print(e)
     ch = bot.get_channel(PANEL_CHANNEL_ID)
     if ch:
-        embed = discord.Embed(
-            title="✦ ─── ZYVANT STORE ─── ✦",
-            description="**Premium Ticket System**\n\nSelamat datang di layanan eksklusif kami.\nSilahkan pilih layanan di bawah untuk memulai.\n\n> 💎 **Robux Gamepass & Gift**\n> 🎮 **Jasa Joki Premium**\n> 🛠️ **Customer Support**",
-            color=GOLD
-        )
-        embed.set_footer(text="✦ by ZYVANT STORE ✦")
-        await ch.send(content="✦ **by ZYVANT STORE** ✦", embed=embed, view=PanelView())
+        await send_panel(ch)
+
+@bot.tree.command(name="panel", description="Kirim panel ticket ZYVANT STORE")
+async def panel_slash(interaction: discord.Interaction):
+    await send_panel(interaction.channel)
+    await interaction.response.send_message("✦ Panel ZYVANT STORE berhasil dikirim!", ephemeral=True)
 
 @bot.command()
 async def panel(ctx):
-    embed = discord.Embed(
-        title="✦ ─── ZYVANT STORE ─── ✦",
-        description="**Premium Ticket System**\n\nPilih layanan di bawah untuk memulai.",
-        color=GOLD
-    )
-    embed.set_footer(text="✦ by ZYVANT STORE ✦")
-    await ctx.send(content="✦ **by ZYVANT STORE** ✦", embed=embed, view=PanelView())
+    await send_panel(ctx.channel)
 
 bot.run(TOKEN)
